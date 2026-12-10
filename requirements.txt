@@ -2,7 +2,7 @@ gunicorn
 Flask
 google-analytics-data
 google-analytics-admin
-google-ads
+google-ads==31.1.0
 google-api-python-client>=2.124.0
 oauth2client
 python-dotenv
@@ -25,3 +25,4 @@ pandas==2.2.3
 protobuf>=6.31.1
 tfp-causalimpact
 altair>=5.0,<6.0
+google-genai

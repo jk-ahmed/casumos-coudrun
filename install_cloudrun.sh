@@ -33,7 +33,7 @@ fi
 
 # APIs are NOT enabled by this script, only checked.
 echo -e "${COLOR}Checking required APIs are enabled...${NC}"
-REQUIRED_APIS="run artifactregistry cloudbuild cloudresourcemanager iamcredentials googleads analyticsadmin analyticsdata firestore sheets slides drive secretmanager bigquery"
+REQUIRED_APIS="aiplatform run artifactregistry cloudbuild cloudresourcemanager iamcredentials googleads analyticsadmin analyticsdata firestore sheets slides drive secretmanager bigquery"
 if ENABLED_APIS=$(gcloud services list --enabled --format="value(config.name)" 2>/dev/null) && [[ -n "$ENABLED_APIS" ]]; then
   for API in $REQUIRED_APIS; do
     if echo "$ENABLED_APIS" | grep -qx "$API.googleapis.com"; then
@@ -57,7 +57,7 @@ gcloud iam service-accounts describe $SERVICE_ACCOUNT >/dev/null || {
 
 # NOTE: no IAM changes are made by this script. Ask a project admin to ensure
 # $SERVICE_ACCOUNT has: secretmanager.secretAccessor, datastore.user,
-# bigquery.jobUser, iam.serviceAccountTokenCreator, and storage objectUser on
+# bigquery.jobUser, aiplatform.user (AI Insights), iam.serviceAccountTokenCreator, and storage objectUser on
 # gs://$IMAGE_BUCKET, that the SA has iam.serviceAccountTokenCreator ON ITSELF
 # (needed to sign image URLs; bucket stays private), and that you have
 # iam.serviceAccountUser on the service account.

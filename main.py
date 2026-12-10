@@ -53,6 +53,7 @@ from flask import (
   send_from_directory,
   session,
 )
+from ai_insights import build_facts, generate_insights
 from bigquery_data import _get_raw_bq_data
 from fs_storage import set_value_session, get_value_session, delete_field
 from gsheet_data import get_raw_gsheet_data
@@ -216,6 +217,34 @@ def _create_slide() -> jsonify:
     )
   else:
     return jsonify(result='No client name')
+
+
+@app.route('/_ai_summary')
+def _ai_summary() -> jsonify:
+  """Returns the AI summary for the current report, generating it on first use.
+
+  The summary is optional: any failure returns an error payload and the report
+  works unchanged without it.
+
+  Returns:
+    JSON with 'result' (the insights) or 'error'.
+  """
+  if not check_session_id():
+    return jsonify(error='session'), 401
+  session_id = get_session_id()
+  cached = get_value_session(session_id, 'ai_insights')
+  if cached:
+    return jsonify(result=cached)
+  facts = get_value_session(session_id, 'ai_facts')
+  if not facts:
+    return jsonify(error='no_report'), 404
+  try:
+    insights = generate_insights(facts)
+  except Exception as e:  # pylint: disable=broad-except
+    logging.exception('AI summary failed: %s', e)
+    return jsonify(error='unavailable'), 502
+  set_value_session(session_id, 'ai_insights', insights)
+  return jsonify(result=insights)
 
 
 def is_it_true(value) -> bool:
@@ -670,9 +699,32 @@ def report() -> render_template:
           'unaffectedness': save_v2_summary,
           'main_test': main_test,
           'pre_test': pre_test,
-          'unaff_test': main_test
+          'unaff_test': unaff_test
         }
         set_value_session(get_session_id(), 'output_data', output_data)
+
+        # Aggregate-only facts for the AI summary (generated on demand by
+        # /_ai_summary). A new report invalidates any earlier AI summary.
+        quality_notes = [
+          main_test,
+          pre_test or 'Pre-period validation was not run',
+          unaff_test or 'Unaffectedness validation was not run',
+        ]
+        set_value_session(get_session_id(), 'ai_facts', build_facts(
+          data=data,
+          lift=lift,
+          total_score=total_score,
+          p_value=pval.group(1),
+          total_increase=tot_inc,
+          relative_effect=output_data['rel_eff'],
+          covariates=org_cov,
+          summary_text=save_summary,
+          quality_notes=[' '.join(n.split()) for n in quality_notes],
+          warnings=warnings,
+          pre_period_days=event_d - from_d,
+          post_period_days=to_d - event_d + 1,
+        ))
+        delete_field(get_session_id(), 'ai_insights')
 
         slide_temp = ''
         if 'SLIDE_TEMPLATE' in os.environ:

@@ -32,12 +32,12 @@ These values are set at the top of `install_cloudrun.sh`. Change them there if t
 Cloud Run Admin, Cloud Build Editor, Artifact Registry Writer/Admin, Service Account User, Secret Manager Admin or Accessor, Cloud Datastore Owner, Storage Admin.
 
 ### Roles for the runtime service account
-`sa-gads-ai-runner` needs: Secret Manager Secret Accessor, Cloud Datastore User, BigQuery Job User, Service Account Token Creator (used to sign image URLs), and Storage Object Admin or Object User on the bucket.
+`sa-gads-ai-runner` needs: Secret Manager Secret Accessor, Cloud Datastore User, BigQuery Job User, Vertex AI User (for AI Insights), Service Account Token Creator (used to sign image URLs), and Storage Object Admin or Object User on the bucket.
 
 The script makes no IAM changes. If something is missing, ask a project admin.
 
 ### APIs enabled on the project
-Cloud Run, Artifact Registry, Cloud Build, Cloud Resource Manager, IAM Credentials, Google Ads, Analytics Admin, Analytics Data, Firestore, Sheets, Slides, Drive, Secret Manager, BigQuery.
+Cloud Run, Artifact Registry, Cloud Build, Cloud Resource Manager, IAM Credentials, Google Ads, Analytics Admin, Analytics Data, Firestore, Sheets, Slides, Drive, Secret Manager, BigQuery, Vertex AI (`aiplatform.googleapis.com`, for AI Insights).
 
 Check with `gcloud services list --enabled --project=celestial-feat-513918-q9`. The script tries to enable them but only warns if you lack permission.
 
@@ -100,7 +100,12 @@ At the end, the script prints the app URL. `min-instances=1` keeps one instance 
    ```bash
    gcloud run services update causmos-service --region=asia-south1 --update-env-vars=SLIDE_TEMPLATE=<template-id>
    ```
-3. **Control who can open the app.** The script deploys with `--allow-unauthenticated`, so anyone with the URL can reach the login page. See Access control below.
+3. **Optional AI Insights settings.** The report's AI Insights section calls Gemini on Vertex AI. Defaults are model `gemini-3.8-flash` on the `global` endpoint, which does not pin processing to a region. If that model is not available to your project, or data must stay in a region, override them:
+   ```bash
+   gcloud run services update causmos-service --region=asia-south1 --update-env-vars=AI_MODEL=<model-id>,AI_LOCATION=<region>
+   ```
+   Only aggregate results (effect, interval, p-value, dates, check outcomes, column names) are sent, never raw data rows. If the call fails, the section shows a "not available" message and the rest of the report is unaffected.
+4. **Control who can open the app.** The script deploys with `--allow-unauthenticated`, so anyone with the URL can reach the login page. See Access control below.
 
 ## 6. Verify
 
@@ -133,6 +138,7 @@ If your organization blocks public (`allUsers`) access, `--allow-unauthenticated
 | Login error right after consent | `client_secret` secret has the wrong content. It must be the OAuth client JSON with a `web` key. |
 | Chart missing from exported slide; log shows `Could not sign image URL` | The service account needs Service Account Token Creator, and the bucket must exist and be writable by it. |
 | Firestore errors in logs | Confirm the `causmos-db` database exists in `asia-south1` and the service account has Cloud Datastore User. Run the `gcloud firestore databases create` command by hand to see the real error. |
+| AI Insights shows "not available"; log shows `AI summary failed` | Enable the Vertex AI API, grant the service account Vertex AI User, and confirm `AI_MODEL` is available in `AI_LOCATION`. The log line has the real error. |
 | Out-of-memory restarts | Raise `--memory` in the script. |
 
 ## Security notes

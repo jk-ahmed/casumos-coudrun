@@ -128,6 +128,29 @@
             <br>
             {{tag_msg|safe}}
             <br><br>
+            <h4 class="title is-4">AI Insights</h4>
+            <div id="ai_insights">
+              <span id="ai_loading" class="loading">Generating AI summary...</span>
+              <span id="ai_error" class="is-hidden">
+                The AI summary is not available right now. The results below are unaffected.
+              </span>
+              <div id="ai_content" class="is-hidden">
+                <p><strong id="ai_headline"></strong></p>
+                <p id="ai_what_happened"></p>
+                <p id="ai_confidence"></p>
+                <p><em>Quality score:</em> <span id="ai_score_explanation"></span></p>
+                <div id="ai_caveats_block">
+                  <strong>Caveats</strong>
+                  <ul id="ai_caveats"></ul>
+                </div>
+                <div id="ai_next_steps_block">
+                  <strong>Suggested next steps</strong>
+                  <ul id="ai_next_steps"></ul>
+                </div>
+                <p><span class="tag is-light">AI-generated from the figures in this report. Check against the Summary Report below.</span></p>
+              </div>
+            </div>
+            <br><br>
             <h4 class="title is-4">Summary Report</h4>
             <table>
               {% for x in summary[1:15] %}
@@ -560,6 +583,37 @@
       a.click();
       URL.revokeObjectURL(url);
     }
+
+    function loadAiInsights() {
+      function fail() {
+        document.getElementById('ai_loading').classList.add('is-hidden');
+        document.getElementById('ai_error').classList.remove('is-hidden');
+      }
+      function fillList(id, items) {
+        var list = document.getElementById(id);
+        items.forEach(function (text) {
+          var li = document.createElement('li');
+          li.textContent = text;  // textContent: never render model output as HTML
+          list.appendChild(li);
+        });
+        document.getElementById(id + '_block').classList.toggle('is-hidden', items.length === 0);
+      }
+      fetch('/_ai_summary')
+        .then(function (response) { return response.ok ? response.json() : Promise.reject(); })
+        .then(function (data) {
+          var r = data.result;
+          document.getElementById('ai_headline').textContent = r.headline;
+          document.getElementById('ai_what_happened').textContent = r.what_happened;
+          document.getElementById('ai_confidence').textContent = r.confidence;
+          document.getElementById('ai_score_explanation').textContent = r.score_explanation;
+          fillList('ai_caveats', r.caveats || []);
+          fillList('ai_next_steps', r.next_steps || []);
+          document.getElementById('ai_loading').classList.add('is-hidden');
+          document.getElementById('ai_content').classList.remove('is-hidden');
+        })
+        .catch(fail);
+    }
+    loadAiInsights();
 
     function reset_timer() {
       if (sessionStorage.getItem('timer')) {
