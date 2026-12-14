@@ -714,6 +714,10 @@ def report() -> render_template:
           data=data,
           lift=lift,
           total_score=total_score,
+          significant=(
+            (main_ci[0] > 0 and lift == 'Uplift')
+            or (main_ci[1] < 0 and lift == 'Downlift')
+          ),
           p_value=pval.group(1),
           total_increase=tot_inc,
           relative_effect=output_data['rel_eff'],

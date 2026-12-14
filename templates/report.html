@@ -135,18 +135,41 @@
                 The AI summary is not available right now. The results below are unaffected.
               </span>
               <div id="ai_content" class="is-hidden">
-                <p><strong id="ai_headline"></strong></p>
-                <p id="ai_what_happened"></p>
-                <p id="ai_confidence"></p>
-                <p><em>Quality score:</em> <span id="ai_score_explanation"></span></p>
+                <p class="title is-5" id="ai_headline"></p>
+                <p>
+                  <span class="tag is-medium" id="ai_decision_label"></span>
+                  <span id="ai_decision_reason"></span>
+                </p>
+                <br>
+                <strong>In plain English</strong>
+                <ul id="ai_plain_english"></ul>
+                <br>
+                <p><strong>Quality score:</strong> <span id="ai_score_explanation"></span></p>
+                <br>
+                <strong>What to do next</strong>
+                <div class="columns">
+                  <div class="column box" id="ai_actions_activation_block">
+                    <strong>Activation team</strong>
+                    <ul id="ai_actions_activation"></ul>
+                  </div>
+                  <div class="column box" id="ai_actions_performance_block">
+                    <strong>Performance team</strong>
+                    <ul id="ai_actions_performance"></ul>
+                  </div>
+                  <div class="column box" id="ai_actions_marketing_block">
+                    <strong>Marketing &amp; media team</strong>
+                    <ul id="ai_actions_marketing"></ul>
+                  </div>
+                </div>
+                <div id="ai_improve_confidence_block">
+                  <strong>To be more certain</strong>
+                  <ul id="ai_improve_confidence"></ul>
+                </div>
                 <div id="ai_caveats_block">
-                  <strong>Caveats</strong>
+                  <strong>Keep in mind</strong>
                   <ul id="ai_caveats"></ul>
                 </div>
-                <div id="ai_next_steps_block">
-                  <strong>Suggested next steps</strong>
-                  <ul id="ai_next_steps"></ul>
-                </div>
+                <br>
                 <p><span class="tag is-light">AI-generated from the figures in this report. Check against the Summary Report below.</span></p>
               </div>
             </div>
@@ -596,18 +619,31 @@
           li.textContent = text;  // textContent: never render model output as HTML
           list.appendChild(li);
         });
-        document.getElementById(id + '_block').classList.toggle('is-hidden', items.length === 0);
+        var block = document.getElementById(id + '_block');
+        if (block) {
+          block.classList.toggle('is-hidden', items.length === 0);
+        }
       }
       fetch('/_ai_summary')
         .then(function (response) { return response.ok ? response.json() : Promise.reject(); })
         .then(function (data) {
           var r = data.result;
+          var label = document.getElementById('ai_decision_label');
+          label.textContent = r.decision.label;
+          label.classList.add({
+            'Act': 'is-success',
+            'Act with caution': 'is-warning',
+            'Hold and re-test': 'is-danger'
+          }[r.decision.label] || 'is-light');
           document.getElementById('ai_headline').textContent = r.headline;
-          document.getElementById('ai_what_happened').textContent = r.what_happened;
-          document.getElementById('ai_confidence').textContent = r.confidence;
+          document.getElementById('ai_decision_reason').textContent = r.decision.reason;
           document.getElementById('ai_score_explanation').textContent = r.score_explanation;
+          fillList('ai_plain_english', r.plain_english || []);
+          fillList('ai_actions_activation', r.actions.activation || []);
+          fillList('ai_actions_performance', r.actions.performance || []);
+          fillList('ai_actions_marketing', r.actions.marketing || []);
+          fillList('ai_improve_confidence', r.improve_confidence || []);
           fillList('ai_caveats', r.caveats || []);
-          fillList('ai_next_steps', r.next_steps || []);
           document.getElementById('ai_loading').classList.add('is-hidden');
           document.getElementById('ai_content').classList.remove('is-hidden');
         })
