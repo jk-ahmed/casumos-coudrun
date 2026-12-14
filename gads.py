@@ -21,7 +21,9 @@ from fs_storage import get_value_session
 import logging
 from project_secrets import get_secret
 
-API_VERSION ='v22'
+# Must be a version shipped by the pinned google-ads release (see requirements.txt).
+# Google sunsets old API versions, so bump both together.
+API_VERSION = 'v26'
 
 def get_gads_client(mcc_id: str) -> GoogleAdsClient:
     try:
