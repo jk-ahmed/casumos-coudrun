@@ -389,6 +389,9 @@
               <div class="level-item has-text-centered">
                 <div>
                   <label for="gads_campaign_dd" class="label">Campaign</label>
+                  <input id="gads_campaign_search" class="input is-small dd-width" type="search"
+                    placeholder="Search campaigns..." autocomplete="off" oninput="filterGadsCampaigns();">
+                  <br>
                   <div id="gads_campaign_div" class="select">
                     <select class="dd-width" onchange="" id="gads_campaign_dd">
                     </select>
@@ -944,6 +947,7 @@
     var tmp_gads_data = {};
     var gads_customer_lkup = {};
     var gads_campaign_lkup = {};
+    var gads_campaign_options = [];
     var gads_metrics_lkup = {
       "average_cost": "Avg. Cost",
       "average_cpc": "Avg. CPC",
@@ -1208,6 +1212,8 @@
         const api_url = "/_get_gads_campaigns?mcc_id=" + mcc_id + "&customer_id=" + customer_id;
         gads_campaign_dd = document.getElementById('gads_campaign_dd');
         gads_campaign_dd.innerHTML = "";
+        gads_campaign_options = [];
+        document.getElementById('gads_campaign_search').value = "";
         first = true;
         fetch(api_url)
           .then(response => response.json())
@@ -1230,6 +1236,7 @@
               var newOption = new Option(value[0], value[1]);
               gads_campaign_dd.add(newOption);
             });
+            gads_campaign_options = Array.from(gads_campaign_dd.options).map((o) => [o.text, o.value]);
             removeDDSpinner('gads_campaign_div');
             mcc_dd.disabled = false;
             removeDDSpinner('gads_customer_div');
@@ -1242,6 +1249,27 @@
             mcc_dd.disabled = false;
             customer_dd.disabled = false;
           });
+      }
+    }
+
+    // Filters the campaign dropdown as the user types (matches name or ID).
+    // The full list is kept in gads_campaign_options; the select is rebuilt from it.
+    function filterGadsCampaigns() {
+      const dd = document.getElementById('gads_campaign_dd');
+      const query = document.getElementById('gads_campaign_search').value.trim().toLowerCase();
+      const previous = dd.value;
+      dd.innerHTML = "";
+      const matches = gads_campaign_options.filter(([text, value]) =>
+        !query || text.toLowerCase().includes(query) || String(value).toLowerCase().includes(query));
+      if (query && matches.length == 0) {
+        // Value 0 is ignored by addGadsCustomerCampaign, so Add does nothing.
+        dd.add(new Option("No matching campaigns", 0));
+        return;
+      }
+      matches.forEach(([text, value]) => dd.add(new Option(text, value)));
+      dd.value = previous;
+      if (dd.selectedIndex < 0) {
+        dd.selectedIndex = 0;
       }
     }
 
